@@ -10,7 +10,7 @@ export function Footer() {
   const officeLines = office.lines.filter((line) => line.trim());
 
   return (
-    <footer className="border-t border-line bg-ink pb-[var(--dock-h)] text-paper">
+    <footer className="relative z-[1] border-t border-line bg-ink pb-[var(--dock-h)] text-paper">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:px-6 md:grid-cols-3 lg:px-8">
         <div>
           <div className="flex items-center gap-2.5">

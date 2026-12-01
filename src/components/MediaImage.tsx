@@ -41,13 +41,13 @@ export function MediaImage({
       type="button"
       className={`group block w-full overflow-hidden rounded-2xl bg-mist text-left ${className}`}
       onClick={() => open(images.length ? images : [image], Math.max(index, 0))}
-      aria-label={`${uiCopy.lightbox.open} ${image.name || label}`}
+      aria-label={uiCopy.lightbox.open}
     >
       <span className={`relative block ${frame}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={image.url}
-          alt={image.name || label}
+          alt=""
           className="absolute inset-0 h-full w-full object-cover"
         />
       </span>
@@ -76,12 +76,12 @@ export function ImageGallery({
               const found = set.findIndex((entry) => entry.url === image.url);
               open(set, found >= 0 ? found : index);
             }}
-            aria-label={`${uiCopy.lightbox.open} ${image.name || uiCopy.lightbox.photo}`}
+            aria-label={uiCopy.lightbox.open}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={image.url}
-              alt={image.name || ""}
+              alt=""
               className="h-44 w-full object-cover sm:h-56 md:h-64"
             />
           </button>

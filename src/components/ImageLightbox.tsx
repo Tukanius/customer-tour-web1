@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { uiCopy } from "@/data/uiCopy";
 import type { CatalogImage } from "@/types/catalog";
 
@@ -45,12 +46,7 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
     <LightboxContext.Provider value={{ open, close, isOpen }}>
       {children}
       {isOpen ? (
-        <LightboxView
-          images={images}
-          index={index}
-          onIndex={setIndex}
-          onClose={close}
-        />
+        <LightboxView images={images} index={index} onIndex={setIndex} onClose={close} />
       ) : null}
     </LightboxContext.Provider>
   );
@@ -69,97 +65,127 @@ function LightboxView({
 }) {
   const [scale, setScale] = useState(1);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const pinch = useRef<{ distance: number; scale: number } | null>(null);
   const current = images[index];
+  const multiple = images.length > 1;
 
   const go = useCallback(
     (next: number) => {
-      if (images.length < 2) return;
+      if (!multiple) return;
       onIndex((next + images.length) % images.length);
       setScale(1);
     },
-    [images.length, onIndex],
+    [images.length, multiple, onIndex],
   );
 
   useEffect(() => {
     lastFocus.current = document.activeElement as HTMLElement | null;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      event.stopPropagation();
-      if (event.key === "Escape") onClose();
-      if (event.key === "ArrowRight") go(index + 1);
-      if (event.key === "ArrowLeft") go(index - 1);
+    const y = window.scrollY;
+    const html = document.documentElement;
+    const body = document.body;
+    const previous = {
+      htmlOverflow: html.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
     };
-    window.addEventListener("keydown", onKey, true);
+    html.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${y}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    closeRef.current?.focus();
     return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey, true);
+      html.style.overflow = previous.htmlOverflow;
+      body.style.position = previous.position;
+      body.style.top = previous.top;
+      body.style.left = previous.left;
+      body.style.right = previous.right;
+      body.style.width = previous.width;
+      window.scrollTo(0, y);
       lastFocus.current?.focus();
     };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        go(index + 1);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        go(index - 1);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [go, index, onClose]);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      setScale((value) => {
+        const next = event.deltaY < 0 ? value * 1.08 : value / 1.08;
+        return Math.min(4, Math.max(1, Number(next.toFixed(3))));
+      });
+    };
+    frame.addEventListener("wheel", onWheel, { passive: false });
+    return () => frame.removeEventListener("wheel", onWheel);
+  }, []);
 
   if (!current) return null;
 
-  return (
+  const view = (
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-ink"
+      className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={uiCopy.lightbox.label}
       onClick={onClose}
     >
-      <div className="flex items-center justify-between gap-2 px-3 py-3 text-white sm:px-5">
-        <p className="min-w-0 truncate text-sm text-white/80">
-          {current.name || uiCopy.lightbox.photo} ({index + 1}/{images.length})
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            className="rounded-full border border-white/25 px-3 py-1.5 text-sm"
-            onClick={(event) => {
-              event.stopPropagation();
-              setScale((value) => Math.min(4, Number((value + 0.5).toFixed(2))));
-            }}
-          >
-            {uiCopy.lightbox.zoomIn}
-          </button>
-          <button
-            type="button"
-            className="rounded-full border border-white/25 px-3 py-1.5 text-sm"
-            onClick={(event) => {
-              event.stopPropagation();
-              setScale((value) => Math.max(1, Number((value - 0.5).toFixed(2))));
-            }}
-          >
-            {uiCopy.lightbox.zoomOut}
-          </button>
-          <button
-            ref={closeRef}
-            type="button"
-            aria-label={uiCopy.lightbox.close}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25"
-            onClick={(event) => {
-              event.stopPropagation();
-              onClose();
-            }}
-          >
-            ×
-          </button>
-        </div>
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-5 sm:top-5">
+        <button
+          type="button"
+          aria-label={scale > 1 ? uiCopy.lightbox.zoomOut : uiCopy.lightbox.zoomIn}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white"
+          onClick={(event) => {
+            event.stopPropagation();
+            setScale((value) => (value > 1 ? 1 : 2));
+          }}
+        >
+          <ZoomIcon />
+        </button>
+        <button
+          ref={closeRef}
+          type="button"
+          aria-label={uiCopy.lightbox.close}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-2xl text-white"
+          onClick={(event) => {
+            event.stopPropagation();
+            onClose();
+          }}
+        >
+          ×
+        </button>
       </div>
+
       <div
-        className="relative min-h-0 flex-1"
+        ref={frameRef}
+        className="flex h-full w-full items-center justify-center overflow-hidden touch-none"
         onClick={(event) => event.stopPropagation()}
-        onWheel={(event) => {
-          event.preventDefault();
-          const next = event.deltaY < 0 ? scale * 1.08 : scale / 1.08;
-          setScale(Math.min(4, Math.max(1, Number(next.toFixed(3)))));
-        }}
         onPointerDown={(event) => {
+          if (event.pointerType === "mouse" && event.button !== 0) return;
           swipe.current = { x: event.clientX, y: event.clientY };
         }}
         onPointerUp={(event) => {
@@ -167,10 +193,8 @@ function LightboxView({
           const dx = event.clientX - swipe.current.x;
           const dy = event.clientY - swipe.current.y;
           swipe.current = null;
-          if (scale > 1) return;
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
-            go(dx < 0 ? index + 1 : index - 1);
-          }
+          if (scale > 1 || pinch.current) return;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? index + 1 : index - 1);
         }}
         onTouchStart={(event) => {
           if (event.touches.length === 2) {
@@ -183,48 +207,66 @@ function LightboxView({
         onTouchMove={(event) => {
           if (event.touches.length === 2 && pinch.current) {
             const ratio =
-              pinchDistance(event.touches.item(0), event.touches.item(1)) /
-              pinch.current.distance;
+              pinchDistance(event.touches.item(0), event.touches.item(1)) / pinch.current.distance;
             setScale(Math.min(4, Math.max(1, pinch.current.scale * ratio)));
           }
         }}
         onTouchEnd={() => {
           pinch.current = null;
         }}
-        onDoubleClick={() => setScale((value) => (value > 1 ? 1 : 2))}
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          setScale((value) => (value > 1 ? 1 : 2));
+        }}
       >
-        <div className="flex h-full w-full items-center justify-center overflow-auto p-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={current.url}
-            alt={current.name || ""}
-            className="max-h-full max-w-full object-contain"
-            style={{ transform: `scale(${scale})`, transformOrigin: "center center" }}
-            draggable={false}
-          />
-        </div>
-        {images.length > 1 ? (
-          <>
-            <button
-              type="button"
-              aria-label={uiCopy.lightbox.prev}
-              className="absolute left-2 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-xl text-white"
-              onClick={() => go(index - 1)}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              aria-label={uiCopy.lightbox.next}
-              className="absolute right-2 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-xl text-white"
-              onClick={() => go(index + 1)}
-            >
-              ›
-            </button>
-          </>
-        ) : null}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={current.url}
+          alt=""
+          draggable={false}
+          className="max-h-[100dvh] max-w-[100vw] object-contain"
+          style={{ transform: `scale(${scale})`, transformOrigin: "center center" }}
+        />
       </div>
+
+      {multiple ? (
+        <>
+          <button
+            type="button"
+            aria-label={uiCopy.lightbox.prev}
+            className="absolute left-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-2xl text-white"
+            onClick={(event) => {
+              event.stopPropagation();
+              go(index - 1);
+            }}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label={uiCopy.lightbox.next}
+            className="absolute right-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-2xl text-white"
+            onClick={(event) => {
+              event.stopPropagation();
+              go(index + 1);
+            }}
+          >
+            ›
+          </button>
+        </>
+      ) : null}
     </div>
+  );
+
+  return createPortal(view, document.body);
+}
+
+function ZoomIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16.5 20 20.5M11 8.5v5M8.5 11h5" strokeLinecap="round" />
+    </svg>
   );
 }
 

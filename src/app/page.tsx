@@ -6,6 +6,7 @@ import { StatusCard } from "@/components/CatalogCard";
 import { Hero } from "@/components/Hero";
 import { uiCopy } from "@/data/uiCopy";
 import { listDestinations, listTours, listVehicles, pickFeatured } from "@/lib/catalog";
+import { getHero } from "@/lib/hero";
 import type { CatalogItem, CatalogKind, CatalogResult } from "@/types/catalog";
 
 export default function Home() {
@@ -30,12 +31,8 @@ export default function Home() {
 }
 
 async function HomeHero() {
-  const destinations = await listDestinations();
-  const imageUrl =
-    destinations.status === "ok"
-      ? destinations.items.find((item) => item.imageUrl)?.imageUrl
-      : undefined;
-  return <Hero imageUrl={imageUrl} />;
+  const hero = await getHero();
+  return <Hero slides={hero.slides} slideDurationMs={hero.slideDurationMs} />;
 }
 
 async function HomeTours() {
@@ -101,7 +98,7 @@ function HomeBlock({
   kind: CatalogKind;
 }) {
   return (
-    <section id={id} className="border-t border-line bg-canvas py-14 sm:py-16">
+    <section id={id} className="relative z-[1] border-t border-line bg-canvas py-14 sm:py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -138,7 +135,7 @@ function CatalogSlice({
 
 function HomeBlockSkeleton({ title, lede }: { title: string; lede: string }) {
   return (
-    <section className="border-t border-line bg-canvas py-14">
+    <section className="relative z-[1] border-t border-line bg-canvas py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2 className="font-display text-3xl text-ink">{title}</h2>
         <p className="mt-2 text-muted">{lede}</p>

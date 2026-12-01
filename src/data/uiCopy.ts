@@ -21,6 +21,10 @@ export const uiCopy = {
     lede: "Tours, destinations, and car rental.",
     tours: "Our Tours",
     destinations: "Destinations",
+    slides: "Hero slides",
+    slide: (n: number) => `Slide ${n}`,
+    prev: "Previous slide",
+    next: "Next slide",
   },
   tours: {
     title: "Our Tours",

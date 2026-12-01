@@ -129,25 +129,9 @@ textarea:focus-visible {
   color: #be123c;
 }
 
-.hero-photo {
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
-@media (min-width: 768px) {
-  .hero-photo {
-    background-attachment: fixed;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  .hero-photo {
-    background-attachment: scroll;
   }
 }
 
