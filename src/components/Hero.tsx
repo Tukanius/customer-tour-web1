@@ -8,9 +8,13 @@ import type { HeroSlide } from "@/lib/hero";
 export function Hero({
   slides = [],
   slideDurationMs = 5000,
+  title,
+  lede,
 }: {
   slides?: HeroSlide[];
   slideDurationMs?: number;
+  title?: string;
+  lede?: string;
 }) {
   const [index, setIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -80,9 +84,9 @@ export function Hero({
       <div className="relative z-[1] mx-auto flex min-h-[78vh] max-w-6xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 md:min-h-[88vh] md:px-16 md:pb-24 lg:px-8">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky">{uiCopy.hero.kicker}</p>
         <h1 className="mt-4 max-w-3xl font-display text-[2.35rem] leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.6rem]">
-          {uiCopy.hero.title}
+          {title?.trim() || uiCopy.hero.title}
         </h1>
-        <p className="mt-5 max-w-xl text-base leading-7 text-white/85 sm:text-lg">{uiCopy.hero.lede}</p>
+        <p className="mt-5 max-w-xl text-base leading-7 text-white/85 sm:text-lg">{lede?.trim() || uiCopy.hero.lede}</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/tours" className="btn-primary">
             {uiCopy.hero.tours}

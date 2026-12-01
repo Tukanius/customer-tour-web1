@@ -24,8 +24,17 @@ interface FormErrors {
   message?: string;
 }
 
-export function ContactSection() {
+export function ContactSection({
+  title,
+  lede,
+  embedded = false,
+}: {
+  title?: string;
+  lede?: string;
+  embedded?: boolean;
+} = {}) {
   const copy = contactContent;
+  const Heading = embedded ? "h2" : "h1";
   const [form, setForm] = useState<FormState>({
     name: "",
     contact: "",
@@ -58,10 +67,10 @@ export function ContactSection() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <h1 className="max-w-2xl font-display text-4xl tracking-tight text-ink sm:text-5xl">
-        {copy.title}
-      </h1>
-      <p className="mt-4 max-w-xl text-muted leading-7">{copy.lede}</p>
+      <Heading className="max-w-2xl font-display text-4xl tracking-tight text-ink sm:text-5xl">
+        {title?.trim() || copy.title}
+      </Heading>
+      <p className="mt-4 max-w-xl text-muted leading-7">{lede?.trim() || copy.lede}</p>
 
       <div className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         <aside className="space-y-4">

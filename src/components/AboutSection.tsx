@@ -2,18 +2,27 @@ import Link from "next/link";
 import { aboutContent } from "@/data/travelData";
 import { uiCopy } from "@/data/uiCopy";
 
-export function AboutSection() {
+export function AboutSection({
+  title,
+  lede,
+  embedded = false,
+}: {
+  title?: string;
+  lede?: string;
+  embedded?: boolean;
+}) {
   const about = aboutContent;
+  const Heading = embedded ? "h2" : "h1";
 
   return (
     <div>
       <section className="bg-paper">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:grid lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-20">
           <div className="lg:col-span-5">
-            <h1 className="font-display text-4xl tracking-tight text-ink sm:text-5xl">
-              {uiCopy.about.title}
-            </h1>
-            <p className="mt-4 text-lg text-muted">{uiCopy.about.lede}</p>
+            <Heading className="font-display text-4xl tracking-tight text-ink sm:text-5xl">
+              {title?.trim() || uiCopy.about.title}
+            </Heading>
+            <p className="mt-4 text-lg text-muted">{lede?.trim() || uiCopy.about.lede}</p>
           </div>
           <div className="mt-6 space-y-4 text-muted leading-7 lg:col-span-7 lg:mt-8">
             <p className="text-lg text-ink/90">{about.lede}</p>

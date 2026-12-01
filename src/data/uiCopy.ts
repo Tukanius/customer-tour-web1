@@ -26,6 +26,11 @@ export const uiCopy = {
     prev: "Previous slide",
     next: "Next slide",
   },
+  collections: {
+    more: "Show More",
+    empty: "No tours published in this collection.",
+    missing: "Collection not found",
+  },
   tours: {
     title: "Our Tours",
     lede: "Published tours you can enquire about.",
