@@ -8,15 +8,29 @@ export type HomeSection =
   | { id: string; type: "vehicles"; title?: string; description?: string; items: CatalogItem[] }
   | {
       id: string;
-      type: "collection";
+      type: "tours";
       title: string;
       description?: string;
-      collectionId: string;
-      showMore: boolean;
-      items: CatalogItem[];
+      showViewAll: boolean;
+      defaultSlug: string | null;
+      collections: HomeTourTab[];
     }
   | { id: string; type: "about"; title?: string; description?: string }
   | { id: string; type: "contact"; title?: string; description?: string };
+
+export type HomeTourTab = {
+  slug: string;
+  name: string;
+  items: CatalogItem[];
+};
+
+export type PublicCollectionNav = {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string;
+  tourIds: string[];
+};
 
 export type HomepageResult =
   | { status: "ok"; sections: HomeSection[] }
@@ -24,6 +38,7 @@ export type HomepageResult =
 
 export type CollectionPage = {
   id: string;
+  slug: string;
   name: string;
   description?: string;
   coverUrl?: string;
@@ -45,9 +60,14 @@ function mediaUrl(raw: unknown): string | undefined {
 
 function itemsOf(rows: unknown, kind: "tours" | "destinations" | "vehicles"): CatalogItem[] {
   if (!Array.isArray(rows)) return [];
+  const seen = new Set<string>();
   return rows
     .map((row) => (row && typeof row === "object" ? mapCatalogItem(row as Record<string, unknown>, kind) : null))
-    .filter((item): item is CatalogItem => item != null);
+    .filter((item): item is CatalogItem => {
+      if (!item || seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
 }
 
 function mapSection(row: Record<string, unknown>): HomeSection | null {
@@ -63,21 +83,26 @@ function mapSection(row: Record<string, unknown>): HomeSection | null {
     const key = type === "destinations" ? "destinations" : "vehicles";
     return { id, type, title, description, items: itemsOf(row[key], type) };
   }
-  if (type === "collection") {
-    const collection = row.collection;
-    if (!collection || typeof collection !== "object") return null;
-    const bag = collection as Record<string, unknown>;
-    const collectionId = text(bag._id) || text(bag.id);
-    const name = text(bag.name);
-    if (!collectionId || !name) return null;
+  if (type === "tours") {
+    const collections = Array.isArray(row.collections) ? row.collections : [];
+    const tabs: HomeTourTab[] = collections.flatMap((entry) => {
+      if (!entry || typeof entry !== "object") return [];
+      const bag = entry as Record<string, unknown>;
+      const slug = text(bag.slug);
+      const name = text(bag.name);
+      if (!slug || !name) return [];
+      return [{ slug, name, items: itemsOf(bag.tours, "tours").slice(0, 3) }];
+    });
+    if (!tabs.length) return null;
+    const requested = text(row.defaultSlug);
     return {
       id,
       type,
-      title: title || name,
-      description: description || text(bag.description),
-      collectionId,
-      showMore: bag.showMore !== false,
-      items: itemsOf(bag.tours, "tours"),
+      title: title || "Our Tours",
+      description,
+      showViewAll: row.showViewAll !== false,
+      defaultSlug: tabs.some((tab) => tab.slug === requested) ? requested || null : tabs[0].slug,
+      collections: tabs,
     };
   }
   return null;
@@ -121,9 +146,27 @@ export async function getCollection(id: string): Promise<CollectionPage | null> 
     cover && typeof cover === "object" ? mediaUrl((cover as { url?: unknown }).url) : undefined;
   return {
     id: collectionId,
+    slug: text(row.slug) || "",
     name,
     description: text(row.description),
     coverUrl,
     items: itemsOf(row.tours, "tours"),
   };
+}
+
+export async function listPublicCollections(): Promise<PublicCollectionNav[]> {
+  const { res, json } = await apiGetJson("/pub/tour-collections");
+  if (!res.ok || !Array.isArray(json)) {
+    throw new Error(json?.message || "Could not load this list. Please try again.");
+  }
+  return json.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const row = entry as Record<string, unknown>;
+    const slug = text(row.slug);
+    const name = text(row.name);
+    const id = text(row._id) || slug;
+    if (!id || !slug || !name) return [];
+    const tourIds = Array.isArray(row.tourIds) ? row.tourIds.map((value) => String(value)).filter(Boolean) : [];
+    return [{ id, slug, name, description: text(row.description), tourIds: [...new Set(tourIds)] }];
+  });
 }

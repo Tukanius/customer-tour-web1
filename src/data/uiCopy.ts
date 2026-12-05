@@ -27,9 +27,12 @@ export const uiCopy = {
     next: "Next slide",
   },
   collections: {
-    more: "Show More",
+    more: "View all",
     empty: "No tours published in this collection.",
     missing: "Collection not found",
+    all: "All Tours",
+    tabs: "Tour collections",
+    loadMore: "Load more",
   },
   tours: {
     title: "Our Tours",

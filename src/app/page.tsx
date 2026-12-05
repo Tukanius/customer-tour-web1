@@ -3,8 +3,7 @@ import { StatusCard } from "@/components/CatalogCard";
 import { HomeFallback, HomeSections } from "@/components/HomeSections";
 import { Hero } from "@/components/Hero";
 import { uiCopy } from "@/data/uiCopy";
-import { getHero } from "@/lib/hero";
-import { getHomepage } from "@/lib/homepage";
+import { cachedHero, cachedHomepage } from "@/lib/cachedPublic";
 
 export default function Home() {
   return (
@@ -15,7 +14,7 @@ export default function Home() {
 }
 
 async function HomeContent() {
-  const layout = await getHomepage();
+  const layout = await cachedHomepage();
   if (layout.status === "error") {
     return (
       <>
@@ -28,7 +27,7 @@ async function HomeContent() {
       </>
     );
   }
-  const hero = layout.sections.some((section) => section.type === "hero") ? await getHero() : null;
+  const hero = layout.sections.some((section) => section.type === "hero") ? await cachedHero() : null;
   return (
     <HomeSections
       sections={layout.sections}

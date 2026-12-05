@@ -4,7 +4,8 @@ import { CardSkeleton } from "@/components/CardSkeleton";
 import { CatalogGrid, EmptyCatalog } from "@/components/CatalogGrids";
 import { StatusCard } from "@/components/CatalogCard";
 import { ContactSection } from "@/components/ContactSection";
-import { Hero } from "@/components/Hero";
+import { Hero, HomeHeroFrame } from "@/components/Hero";
+import { HomeTours } from "@/components/HomeTours";
 import { uiCopy } from "@/data/uiCopy";
 import type { HeroSlide } from "@/lib/hero";
 import type { HomeSection } from "@/lib/homepage";
@@ -25,7 +26,7 @@ export function HomeSections({
   slideDurationMs: number;
 }) {
   return (
-    <>
+    <HomeHeroFrame slides={slides} slideDurationMs={slideDurationMs}>
       {sections.map((section) => {
         if (section.type === "hero") {
           return <Hero key={section.id} slides={slides} slideDurationMs={slideDurationMs} title={section.title} lede={section.description} />;
@@ -44,20 +45,8 @@ export function HomeSections({
             </div>
           );
         }
-        if (section.type === "collection") {
-          return (
-            <CatalogSection
-              key={section.id}
-              id={`collection-${section.collectionId}`}
-              title={section.title}
-              lede={section.description || ""}
-              moreHref={section.showMore ? `/collections/${section.collectionId}` : undefined}
-              moreLabel={section.showMore ? uiCopy.collections.more : undefined}
-              items={section.items}
-              kind="tours"
-              emptyBody={uiCopy.collections.empty}
-            />
-          );
+        if (section.type === "tours") {
+          return <HomeTours key={section.id} section={section} />;
         }
         const copy = COPY[section.type];
         return (
@@ -73,7 +62,7 @@ export function HomeSections({
           />
         );
       })}
-    </>
+    </HomeHeroFrame>
   );
 }
 

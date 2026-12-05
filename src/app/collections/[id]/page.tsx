@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CardSkeleton } from "@/components/CardSkeleton";
 import { StatusCard } from "@/components/CatalogCard";
 import { TourGrid } from "@/components/CatalogGrids";
 import { uiCopy } from "@/data/uiCopy";
 import { ApiDownError } from "@/lib/api";
-import { getCollection } from "@/lib/homepage";
+import { cachedCollection } from "@/lib/cachedPublic";
 
 export async function generateMetadata({
   params,
@@ -15,8 +15,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   try {
-    const collection = await getCollection(id);
+    const collection = await cachedCollection(id);
     if (!collection) return { title: uiCopy.collections.missing };
+    if (collection.slug) return { title: collection.name, alternates: { canonical: `/tours/${collection.slug}` } };
     return { title: collection.name, description: collection.description || collection.name };
   } catch {
     return { title: uiCopy.tours.title };
@@ -35,7 +36,7 @@ async function CollectionBody({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   let collection;
   try {
-    collection = await getCollection(id);
+    collection = await cachedCollection(id);
   } catch (error) {
     if (error instanceof ApiDownError) {
       return (
@@ -47,13 +48,10 @@ async function CollectionBody({ params }: { params: Promise<{ id: string }> }) {
     throw error;
   }
   if (!collection) notFound();
+  if (collection.slug) redirect(`/tours/${collection.slug}`);
 
   return (
     <article className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      {collection.coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={collection.coverUrl} alt="" className="mb-8 h-56 w-full rounded-3xl object-cover sm:h-72" />
-      ) : null}
       <h1 className="font-display text-4xl tracking-tight text-ink sm:text-5xl">{collection.name}</h1>
       {collection.description ? (
         <p className="mt-4 max-w-2xl text-muted leading-7">{collection.description}</p>

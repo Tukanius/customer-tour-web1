@@ -1,24 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { uiCopy } from "@/data/uiCopy";
 import type { HeroSlide } from "@/lib/hero";
 
-export function Hero({
-  slides = [],
-  slideDurationMs = 5000,
-  title,
-  lede,
-}: {
-  slides?: HeroSlide[];
-  slideDurationMs?: number;
-  title?: string;
-  lede?: string;
-}) {
+type Slider = {
+  slides: HeroSlide[];
+  active: number;
+  reduceMotion: boolean;
+  go: (next: number) => void;
+  setIndex: (index: number) => void;
+};
+
+const SliderContext = createContext<Slider | null>(null);
+
+function useHeroSlider(slides: HeroSlide[], slideDurationMs: number, enabled: boolean): Slider {
   const [index, setIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
   const count = slides.length;
   const active = count === 0 ? 0 : index % count;
 
@@ -39,17 +38,100 @@ export function Hero({
   }, []);
 
   useEffect(() => {
-    if (count < 2 || reduceMotion) return;
+    if (!enabled || count < 2 || reduceMotion) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       setIndex((current) => (current + 1) % count);
     }, slideDurationMs);
     return () => window.clearInterval(timer);
-  }, [count, reduceMotion, slideDurationMs, active]);
+  }, [count, enabled, reduceMotion, slideDurationMs, active]);
+
+  return { slides, active, reduceMotion, go, setIndex };
+}
+
+function HeroBackdrop({
+  slides,
+  active,
+  reduceMotion,
+  className,
+  overlay = true,
+}: {
+  slides: HeroSlide[];
+  active: number;
+  reduceMotion: boolean;
+  className: string;
+  overlay?: boolean;
+}) {
+  return (
+    <div className={className}>
+      {slides.length === 0 ? (
+        <div className="h-full w-full bg-[linear-gradient(160deg,#0284c7_0%,#38bdf8_42%,#e0f2fe_100%)]" />
+      ) : (
+        slides.map((slide, slideIndex) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`${slide.url}-${slideIndex}`}
+            src={slide.url}
+            alt=""
+            className={`absolute inset-0 h-full w-full object-cover ${reduceMotion ? "" : "transition-opacity duration-700 ease-in-out"} ${
+              slideIndex === active ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ))
+      )}
+      {overlay ? <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/25 to-ink/10" /> : null}
+    </div>
+  );
+}
+
+/** Sticky backdrop stays while homepage sections scroll over it, and ends with those sections. */
+export function HomeHeroFrame({
+  slides = [],
+  slideDurationMs = 5000,
+  children,
+}: {
+  slides?: HeroSlide[];
+  slideDurationMs?: number;
+  children: ReactNode;
+}) {
+  const slider = useHeroSlider(slides, slideDurationMs, true);
+  return (
+    <SliderContext.Provider value={slider}>
+      <div className="relative" data-overscroll-hero="">
+        <div className="hero-pin pointer-events-none sticky top-16 z-0 h-[78vh] sm:top-[4.25rem] md:h-[88vh]">
+          <HeroBackdrop
+            slides={slider.slides}
+            active={slider.active}
+            reduceMotion={slider.reduceMotion}
+            className="absolute inset-0 overflow-hidden"
+          />
+        </div>
+        <div className="relative z-[1] -mt-[78vh] md:-mt-[88vh]">{children}</div>
+      </div>
+    </SliderContext.Provider>
+  );
+}
+
+export function Hero({
+  slides = [],
+  slideDurationMs = 5000,
+  title,
+  lede,
+}: {
+  slides?: HeroSlide[];
+  slideDurationMs?: number;
+  title?: string;
+  lede?: string;
+}) {
+  const framed = useContext(SliderContext);
+  const local = useHeroSlider(slides, slideDurationMs, !framed);
+  const { slides: shown, active, reduceMotion, go, setIndex } = framed ?? local;
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const count = shown.length;
 
   return (
     <section
-      className="relative z-[1] min-h-[78vh] md:min-h-[88vh]"
+      className="relative min-h-[78vh] overflow-hidden md:min-h-[88vh]"
       onPointerDown={(event) => {
         if ((event.target as HTMLElement).closest("a, button")) return;
         swipe.current = { x: event.clientX, y: event.clientY };
@@ -62,24 +144,14 @@ export function Hero({
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? active + 1 : active - 1);
       }}
     >
-      <div className="pointer-events-none fixed inset-x-0 top-16 z-0 h-[78vh] overflow-hidden sm:top-[4.25rem] md:h-[88vh]">
-        {count === 0 ? (
-          <div className="h-full w-full bg-[linear-gradient(160deg,#0284c7_0%,#38bdf8_42%,#e0f2fe_100%)]" />
-        ) : (
-          slides.map((slide, slideIndex) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={`${slide.url}-${slideIndex}`}
-              src={slide.url}
-              alt=""
-              className={`absolute inset-0 h-full w-full object-cover ${reduceMotion ? "" : "transition-opacity duration-700 ease-in-out"} ${
-                slideIndex === active ? "opacity-100" : "opacity-0"
-              }`}
-            />
-          ))
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/25 to-ink/10" />
-      </div>
+      {framed ? null : (
+        <HeroBackdrop
+          slides={shown}
+          active={active}
+          reduceMotion={reduceMotion}
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        />
+      )}
 
       <div className="relative z-[1] mx-auto flex min-h-[78vh] max-w-6xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 md:min-h-[88vh] md:px-16 md:pb-24 lg:px-8">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky">{uiCopy.hero.kicker}</p>
@@ -100,7 +172,7 @@ export function Hero({
         </div>
         {count > 1 ? (
           <div className="mt-8 flex gap-2" role="tablist" aria-label={uiCopy.hero.slides}>
-            {slides.map((slide, slideIndex) => (
+            {shown.map((slide, slideIndex) => (
               <button
                 key={`${slide.url}-${slideIndex}`}
                 type="button"

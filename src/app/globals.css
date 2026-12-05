@@ -29,9 +29,15 @@
 }
 
 html {
+  background: var(--canvas);
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-h) + 0.75rem);
   overflow-x: clip;
+}
+
+/* Top overscroll is white. The footer color is not painted on the root. */
+html:has([data-overscroll-hero]) {
+  background: #ffffff;
 }
 
 body {
@@ -39,6 +45,41 @@ body {
   color: var(--ink);
   font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   overflow-x: clip;
+}
+
+/* White sheet above the homepage. It moves with the page and covers the top overscroll gap. */
+.hero-pin::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4rem);
+  left: 0;
+  height: 100vh;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .hero-pin::before {
+    bottom: calc(100% + 4.25rem);
+  }
+}
+
+/* Footer color directly under the footer, plus a sheet just below the screen. Neither adds scroll height. */
+html:has([data-overscroll-hero]) footer {
+  box-shadow: 0 100vh 0 100vh var(--ink);
+}
+
+html:has([data-overscroll-hero])::after {
+  content: "";
+  position: fixed;
+  right: 0;
+  bottom: -100dvh;
+  left: 0;
+  z-index: 1;
+  height: 100dvh;
+  background: var(--ink);
+  pointer-events: none;
 }
 
 .font-display {
@@ -85,7 +126,20 @@ body {
 }
 
 .btn-secondary:hover {
+  border-color: #bae6fd;
   background: var(--mist);
+  color: var(--ocean);
+}
+
+a.btn-primary,
+a.btn-secondary,
+button.btn-primary,
+button.btn-secondary {
+  width: max-content;
+  max-width: 100%;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
 }
 
 .btn-primary:focus-visible,

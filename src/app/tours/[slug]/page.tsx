@@ -9,13 +9,32 @@ import { TourItinerary } from "@/components/TourItinerary";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { uiCopy } from "@/data/uiCopy";
 import { ApiDownError } from "@/lib/api";
+import { CardSkeleton } from "@/components/CardSkeleton";
+import { ToursBrowser } from "@/components/ToursBrowser";
 import { galleryFor, getTour } from "@/lib/catalog";
 import { whatsappHref } from "@/lib/contact";
+import { cachedCollection } from "@/lib/cachedPublic";
+
+const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 export async function generateMetadata({
   params,
 }: PageProps<"/tours/[slug]">): Promise<Metadata> {
   const { slug } = await params;
+  if (!OBJECT_ID.test(slug)) {
+    try {
+      const collection = await cachedCollection(slug);
+      if (collection) {
+        return {
+          title: collection.name,
+          description: collection.description || collection.name,
+          alternates: { canonical: `/tours/${collection.slug || slug}` },
+        };
+      }
+    } catch {
+      return { title: uiCopy.tours.title };
+    }
+  }
   try {
     const tour = await getTour(slug);
     if (!tour) return { title: uiCopy.status.tourMissing };
@@ -27,10 +46,41 @@ export async function generateMetadata({
 
 export default function TourDetailPage({ params }: PageProps<"/tours/[slug]">) {
   return (
-    <Suspense fallback={<div className="h-64 animate-pulse bg-mist" />}>
-      <TourBody params={params} />
+    <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-12"><CardSkeleton /></div>}>
+      <TourRoute params={params} />
     </Suspense>
   );
+}
+
+async function TourRoute({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const found = OBJECT_ID.test(slug) ? null : await loadCollection(slug);
+  if (found?.error) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <StatusCard title={uiCopy.status.unreachable} body={found.error} />
+      </div>
+    );
+  }
+  if (found?.collection) {
+    return (
+      <ToursBrowser
+        activeSlug={found.collection.slug || slug}
+        title={found.collection.name}
+        lede={found.collection.description}
+      />
+    );
+  }
+  return <TourBody params={params} />;
+}
+
+async function loadCollection(slug: string) {
+  try {
+    return { collection: await cachedCollection(slug), error: "" };
+  } catch (error) {
+    if (error instanceof ApiDownError) return { collection: null, error: error.message };
+    throw error;
+  }
 }
 
 async function TourBody({ params }: { params: Promise<{ slug: string }> }) {

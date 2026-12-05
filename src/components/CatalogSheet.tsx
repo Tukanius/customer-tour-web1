@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import useSWR from "swr";
 import Link from "next/link";
 import { API_URL } from "@/lib/api";
 import { galleryFor, mapCatalogItem } from "@/lib/catalog";
@@ -52,22 +53,19 @@ function fetchItem(kind: CatalogKind, id: string) {
 }
 
 export function CatalogSheetProvider({ children }: { children: ReactNode }) {
-  const [kind, setKind] = useState<CatalogKind | null>(null);
-  const [item, setItem] = useState<CatalogItem | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [request, setRequest] = useState<{ kind: CatalogKind; id: string; preview?: CatalogItem } | null>(null);
+  const { data, isLoading } = useSWR(
+    request ? (["pub", request.kind, request.id] as const) : null,
+    () => fetchItem(request!.kind, request!.id),
+    { fallbackData: request?.preview, keepPreviousData: false },
+  );
+  const item = data ?? request?.preview ?? null;
+  const kind = request?.kind ?? null;
   const close = useCallback(() => {
-    setKind(null);
+    setRequest(null);
   }, []);
   const open = useCallback((next: CatalogKind, id: string, preview?: CatalogItem) => {
-    if (preview) setItem(preview);
-    setKind(next);
-    setLoading(true);
-    fetchItem(next, id)
-      .then(setItem)
-      .catch(() => {
-        if (!preview) setItem(null);
-      })
-      .finally(() => setLoading(false));
+    setRequest({ kind: next, id, preview });
   }, []);
   const openDestination = useCallback(
     (id: string, preview?: CatalogItem) => open("destinations", id, preview),
@@ -89,7 +87,7 @@ export function CatalogSheetProvider({ children }: { children: ReactNode }) {
         closeLabel={kind === "vehicles" ? uiCopy.cars.close : uiCopy.destinations.close}
         titleId={item ? "catalog-sheet-title" : undefined}
       >
-        {loading && !item ? (
+        {isLoading && !item ? (
           <SheetSkeleton />
         ) : item && kind === "vehicles" ? (
           <VehicleProfile item={item} titleId="catalog-sheet-title" compact />
