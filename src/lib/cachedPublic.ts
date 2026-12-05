@@ -20,12 +20,20 @@ export async function cachedHero() {
 export async function cachedTourCatalog() {
   "use cache";
   cacheLife(fresh);
-  const [tours, collections] = await Promise.all([listTours(), listPublicCollections()]);
-  return {
-    tours: tours.status === "ok" ? tours.items : [],
-    collections,
-    error: tours.status === "error" ? tours.message : "",
-  };
+  try {
+    const [tours, collections] = await Promise.all([listTours(), listPublicCollections()]);
+    return {
+      tours: tours.status === "ok" ? tours.items : [],
+      collections,
+      error: tours.status === "error" ? tours.message : "",
+    };
+  } catch (error) {
+    return {
+      tours: [],
+      collections: [],
+      error: error instanceof Error ? error.message : "Could not load this list. Please try again.",
+    };
+  }
 }
 
 export async function cachedCollection(id: string) {
